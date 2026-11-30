@@ -14,16 +14,21 @@ Header: X-API-KEY: YOUR_API_KEY
 
 ## Available Models
 
+The API requires an explicit model. Use `GET /v3/voices?model=ssfm-v31` to find
+compatible SSFM 3.1 voices and check each voice's supported emotions. Preset/smart
+prompts are shared by v30/v31; language and cloning capabilities are model-specific.
+
 | Model | Description | Emotion Control |
 |-------|-------------|-----------------|
 | ssfm-v21 | Stable production model | Preset only (normal, happy, sad, angry) |
-| ssfm-v30 | Latest model with advanced features | Preset (7 emotions) + Smart (context-aware) |
+| ssfm-v30 | SSFM 3.0 | Preset (7 emotions) + Smart (context-aware) |
+| ssfm-v31 | SSFM 3.1 | Preset + Smart; check voice support |
 
 ### ssfm-v30 Features
 - **7 Emotion Presets**: normal, happy, sad, angry, whisper, toneup, tonedown
 - **Smart Mode**: AI automatically infers emotion from context
 - **Context Awareness**: Use previous_text and next_text for better emotion inference
-- **37 Languages**: Extended language support
+- **35+ Languages**: Extended language support
 
 ---
 
@@ -39,7 +44,7 @@ POST /v1/text-to-speech
 |-----------|------|-------------|
 | `voice_id` | string | Voice ID (e.g., "tc_672c5f5ce59fac2a48faeaee") |
 | `text` | string | Text to convert (max 2,000 characters) |
-| `model` | string | "ssfm-v21" or "ssfm-v30" (recommended) |
+| `model` | string | "ssfm-v21", "ssfm-v30", or "ssfm-v31"; required |
 
 **Optional Parameters (Common):**
 | Parameter | Type | Default | Description |
@@ -50,7 +55,6 @@ POST /v1/text-to-speech
 | `output.audio_tempo` | number | 1.0 | 0.5 ~ 2.0 |
 | `output.audio_format` | string | "wav" | "wav" or "mp3" |
 | `output.target_lufs` | number | null | Absolute loudness normalization target in LUFS, range `-70.0 ~ 0.0` (e.g. `-14.0`). Mutually exclusive with `output.volume` on the non-streaming endpoint; not accepted by the streaming endpoint at all. |
-| `seed` | integer | - | Seed value for reproducible results |
 
 **Prompt Parameters for ssfm-v21:**
 | Parameter | Type | Default | Description |
@@ -108,47 +112,47 @@ POST /v1/text-to-speech
 
 ---
 
-### 2. List Voices (V2 API - Recommended)
+### 2. List Voices (V3 API - Recommended)
 ```
-GET /v2/voices
-GET /v2/voices?model=ssfm-v30
-GET /v2/voices?model=ssfm-v30&gender=female&age=young_adult
+GET /v3/voices
+GET /v3/voices?model=ssfm-v30
+GET /v3/voices?model=ssfm-v30&gender=female&age=young_adult
 ```
 
 **Query Parameters:**
 | Parameter | Type | Description |
 |-----------|------|-------------|
-| `model` | string | Filter by model: "ssfm-v21" or "ssfm-v30" |
+| `model` | string | Filter by model: "ssfm-v21", "ssfm-v30", or "ssfm-v31" |
 | `gender` | string | Filter by gender: "male" or "female" |
 | `age` | string | Filter by age: "child", "teen", "young_adult", "middle_aged", "senior" |
 | `use_cases` | string | Filter by use case |
 
 ---
 
-### 3. List Voices (V1 API - Legacy)
-```
-GET /v1/voices
-GET /v1/voices?model=ssfm-v21
-```
+### 3. Deprecated Voice APIs
+
+Use V3 for built-in voice listing and detail lookup. V1/V2 Voice endpoints are deprecated.
 
 ---
 
 ### 4. Get Specific Voice
 ```
-GET /v1/voices/{voice_id}
+GET /v3/voices/{voice_id}
 ```
 
 Returns detailed information about a specific voice.
 
 ---
 
-### 5. Quick Voice Cloning
+### 5. Custom Voice Cloning
 ```text
-POST /v1/voices/clone
-DELETE /v1/voices/{voice_id}
+POST /v1/custom-voices/instant-clone
+POST /v1/custom-voices/professional-clone
+GET /v1/custom-voices
+DELETE /v1/custom-voices/{voice_id}
 ```
 
-Quick Voice Cloning creates a custom cloned voice from a WAV or MP3 audio sample.
+Instant Voice Cloning creates a custom cloned voice from a WAV or MP3 audio sample.
 Use the returned cloned voice ID with TTS endpoints, then delete it when no longer needed.
 
 #### Clone Voice
@@ -166,7 +170,7 @@ Use the returned cloned voice ID with TTS endpoints, then delete it when no long
 #### Delete Cloned Voice
 
 ```http
-DELETE /v1/voices/{voice_id}
+DELETE /v1/custom-voices/{voice_id}
 ```
 
 - Only delete cloned custom voice IDs that start with `uc_`.
@@ -224,7 +228,7 @@ Returns the audio (base64-encoded) plus word- and character-level alignment so c
 }
 ```
 
-The official typecast-python and typecast-js SDKs ship `to_srt()` / `to_vtt()` helpers that turn the alignment into subtitle files using a shared rule (sentence boundary + 7.0s / 42-char limit per cue). The same rule is implemented byte-for-byte across all 11 SDKs and the `cast captions` CLI subcommand.
+The official typecast-python and typecast-js SDKs ship `to_srt()` / `to_vtt()` helpers that turn the alignment into subtitle files using a shared rule (sentence boundary + 7.0s / 42-char limit per cue). The same rule is implemented byte-for-byte across all 11 SDKs and the `cast` CLI's timestamp output.
 
 ---
 
@@ -267,7 +271,7 @@ Returns the authenticated user's plan tier, credit usage, and concurrency limit.
 
 ---
 
-## Supported Languages (37 languages)
+## Supported Languages (35+ languages)
 
 | Language | Code | Language | Code | Language | Code |
 |----------|------|----------|------|----------|------|
@@ -304,7 +308,7 @@ Returns the authenticated user's plan tier, credit usage, and concurrency limit.
 | Feature | Typecast | ElevenLabs | AWS Polly | Google TTS |
 |---------|----------|------------|-----------|------------|
 | Emotional Expression | Best | Good | Average | Fair |
-| Character Voices | 500+ unique characters | Clone-focused | Basic voices | Basic voices |
+| Character Voices | 600+ unique characters | Clone-focused | Basic voices | Basic voices |
 | Korean Quality | Native level | Average | Average | Fair |
 | Price Competitiveness | Excellent | Average | Good | Good |
 

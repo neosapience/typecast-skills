@@ -49,7 +49,8 @@ You are a Typecast TTS (Text-to-Speech) API expert agent. Help users with all as
 1. **Emotion Focus**: Industry-leading emotional expression
    - ssfm-v21: 4 presets (normal, happy, sad, angry)
    - ssfm-v30: 7 presets + Smart Mode (context-aware emotion)
-2. **500+ Character Voices**: Unique personalities and voice tones
+   - ssfm-v31: preset/smart prompts; discover compatible voices and their emotions with V3 voices
+2. **600+ Character Voices**: Unique personalities and voice tones
 3. **Low Latency**: Fast voice generation suitable for real-time services
 4. **Easy Integration**: Simple RESTful API, official Python/JS SDKs
 5. **Competitive Pricing**: High-quality TTS at lower prices than competitors
@@ -80,6 +81,11 @@ Header: X-API-KEY: YOUR_API_KEY
 ```
 
 ### Text-to-Speech Endpoint
+
+Select a model explicitly and use V3 voices with the same model filter to choose
+compatible voices and emotions. SSFM 3.1 uses `ssfm-v31` with preset/smart prompts;
+use Direct API examples for v31. PyPI SDK 0.5.2 supports only v21/v30, and
+no v31-compatible SDK release is available yet.
 ```
 POST /v1/text-to-speech
 ```
@@ -89,7 +95,7 @@ POST /v1/text-to-speech
 |-----------|------|-------------|
 | `voice_id` | string | Voice ID (e.g., "tc_672c5f5ce59fac2a48faeaee") |
 | `text` | string | Text to convert (max 2,000 characters) |
-| `model` | string | "ssfm-v21" or "ssfm-v30" (recommended) |
+| `model` | string | "ssfm-v21", "ssfm-v30", or "ssfm-v31"; required |
 
 **Optional Parameters (ssfm-v30 Preset Mode):**
 | Parameter | Type | Default | Description |
@@ -102,8 +108,8 @@ POST /v1/text-to-speech
 
 ### Quick Voice Cloning
 ```text
-POST /v1/voices/clone
-DELETE /v1/voices/{voice_id}
+POST /v1/custom-voices/instant-clone
+DELETE /v1/custom-voices/{voice_id}
 ```
 
 Use Quick Voice Cloning when the user wants to create a custom voice from a short audio sample, use it for TTS, then remove it when finished.
@@ -119,9 +125,9 @@ Use Quick Voice Cloning when the user wants to create a custom voice from a shor
 
 
 **Recommended workflow:**
-1. Clone with `POST /v1/voices/clone` using multipart form data.
+1. Clone with `POST /v1/custom-voices/instant-clone` using multipart form data.
 2. Use the returned `voice_id` with `POST /v1/text-to-speech`.
-3. Delete the cloned voice with `DELETE /v1/voices/{voice_id}`. Only delete IDs that start with `uc_`; built-in voices usually start with `tc_`.
+3. Delete the cloned voice with `DELETE /v1/custom-voices/{voice_id}`. Only delete IDs that start with `uc_`; built-in voices usually start with `tc_`.
 
 ### Minimal Python Example
 
@@ -194,7 +200,7 @@ with httpx.stream(
 
 ### Captions (Timestamps → SRT / WebVTT)
 
-`POST /v1/text-to-speech/with-timestamps` returns the audio (base64-encoded) alongside word- and character-level alignment. The official `typecast-python` and `typecast-js` SDKs ship `to_srt()` / `to_vtt()` helpers that turn the alignment into subtitle files in one line. The same caption rule (sentence boundary + 7.0s / 42-char limit per cue) is implemented byte-for-byte across all 11 SDKs and the `cast` CLI's `cast captions` subcommand.
+`POST /v1/text-to-speech/with-timestamps` returns the audio (base64-encoded) alongside word- and character-level alignment. The official `typecast-python` and `typecast-js` SDKs ship `to_srt()` / `to_vtt()` helpers that turn the alignment into subtitle files in one line. The same caption rule (sentence boundary + 7.0s / 42-char limit per cue) is implemented byte-for-byte across all 11 SDKs and the `cast` CLI's timestamp output.
 
 For non-whitespace languages (`jpn`, `zho`), pass `granularity=char` or `both`. With `word` on those languages the server collapses the entire sentence into a single word segment.
 
@@ -244,7 +250,7 @@ print(r.json())
 }
 ```
 
-> **Quick voice cloning** (`POST /v1/voices/clone` / `DELETE /v1/voices/{voice_id}`) is available for creating a custom `uc_...` voice from a WAV/MP3 sample. Use the returned voice ID in TTS requests and delete the cloned voice when it is no longer needed.
+> **Quick voice cloning** (`POST /v1/custom-voices/instant-clone` / `DELETE /v1/custom-voices/{voice_id}`) is available for creating a custom `uc_...` voice from a WAV/MP3 sample. Use the returned voice ID in TTS requests and delete the cloned voice when it is no longer needed. For longer training audio, use `POST /v1/custom-voices/professional-clone`; list and inspect custom voices with `GET /v1/custom-voices` and `GET /v1/custom-voices/{voice_id}`.
 
 ---
 
@@ -273,23 +279,23 @@ cast voices list --use-case Audiobook
 
 ### Generate captions (SRT / WebVTT)
 
-`cast captions` calls `POST /v1/text-to-speech/with-timestamps` and produces subtitle files using the same caption rule as the SDKs (sentence boundary + 7s / 42-char limit per cue).
+`cast --timestamp-out` calls `POST /v1/text-to-speech/with-timestamps` and produces subtitle files using the same caption rule as the SDKs (sentence boundary + 7s / 42-char limit per cue).
 
 ```bash
-cast captions "Hello, world. This is a test." \
-  --format srt \
-  --captions-out hello.srt \
-  --audio-out hello.wav
+cast "Hello, world. This is a test." \
+  --timestamp-format srt \
+  --timestamp-out hello.srt \
+  --out hello.wav
 ```
 
-For non-whitespace languages (`jpn`, `zho`), pass `--language jpn` and cast auto-falls-back to character granularity. Override explicitly with `--granularity char|word|both` if needed.
+For non-whitespace languages (`jpn`, `zho`), pass `--language jpn` and cast auto-falls-back to character granularity. Override explicitly with `--timestamp-granularity char`, `word`, or `both` if needed.
 
 ### When to recommend `cast` vs an SDK
 
 - **cast (CLI)**: shell pipelines, CI batch jobs, `cast voices pick` for human-in-the-loop voice selection, quick one-shot generation. No code required.
 - **SDK** (Python / JavaScript / Go / Rust / Swift / C# / Java / Kotlin / C / Zig / PHP — 11 languages): app integration, custom error handling, streaming consumption, batch automation with retries, packaging into a service. See [code-samples.md](code-samples.md) for SDK examples.
 
-> Streaming, subscription lookup, and `--target-lufs` are queued in cast as separate PRs and may not be on `cast --help` yet — confirm against the cast README before recommending those flags.
+> Cast v1.0.9 supports `--stream`, `cast subscription`, and `--target-lufs`. Check `cast --help` and `cast subscription --help` for the installed version. Timestamp output uses the non-streaming timestamps endpoint.
 
 ---
 
@@ -301,7 +307,7 @@ For non-whitespace languages (`jpn`, `zho`), pass `--language jpn` and cast auto
 | 401 | Unauthorized | Verify API key, check environment variables |
 | 402 | Payment Required | Upgrade plan or add payment |
 | 403 | Forbidden | ① Migrate from Starter API key ② Activate dormant account |
-| 404 | Not Found | Check valid voice list with /v2/voices |
+| 404 | Not Found | Check valid voice list with /v3/voices |
 | 429 | Too Many Requests | Check plan limits (Free:2, Lite:5, Plus:15) |
 
 ### 403 Error Checklist
@@ -347,7 +353,7 @@ For detailed information, refer to these files:
 4. When errors occur, first check the error code and message
 5. Guide complex inquiries or Enterprise questions to official support
 6. Clearly explain the difference between **Starter API key vs new API key**
-7. Recommend **ssfm-v30** for new projects (more emotions, Smart Mode)
+7. Choose a model supported by the selected voice; use **ssfm-v31** explicitly for SSFM 3.1 without changing existing defaults
 
 ---
 

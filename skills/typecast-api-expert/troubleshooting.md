@@ -8,10 +8,10 @@
 | 401 | Unauthorized | API key authentication failed | Verify API key, check environment variables, remove whitespace/special characters |
 | 402 | Payment Required | Insufficient credits | Upgrade plan or add payment |
 | 403 | Forbidden | No permission or dormant account | See detailed checklist below |
-| 404 | Not Found | voice_id does not exist | Check valid voice list with /v2/voices |
-| 422 | Validation Error | Parameter value out of range | Check ranges: emotion_intensity (0-2), volume (0-200), tempo (0.5-2) |
+| 404 | Not Found | voice_id does not exist | Check valid voice list with /v3/voices |
+| 422 | Validation Error | Parameter value out of range or text cannot be synthesized | Check parameter ranges. For `TEXT_NOT_SYNTHESIZABLE`, correct the text before retrying |
 | 429 | Too Many Requests | Concurrent request limit exceeded | Check plan limits (Free:2, Lite:5, Plus:15) |
-| 500 | Internal Server Error | Server error | Retry later, contact support if problem persists |
+| 500 | Internal Server Error | Unexpected server error | Retry later, contact support if problem persists |
 
 ---
 
@@ -119,11 +119,11 @@ with ThreadPoolExecutor(max_workers=2) as executor:  # Match your plan limit
 
 ### Invalid voice_id
 ```python
-# First, get list of valid voices using V2 API
+# First, get list of valid voices using V3 API
 import requests
 
 response = requests.get(
-    "https://api.typecast.ai/v2/voices?model=ssfm-v30",
+    "https://api.typecast.ai/v3/voices?model=ssfm-v30",
     headers={"X-API-KEY": api_key}
 )
 
@@ -134,6 +134,19 @@ print([v["voice_id"] for v in voices])  # Print available voice IDs
 ---
 
 ## 422 Validation Error
+
+### Text Cannot Be Synthesized
+
+Unsupported character or symbol sequences and language mismatches return:
+
+```json
+{
+  "error_code": "TEXT_NOT_SYNTHESIZABLE",
+  "message": "The input text contains characters or symbols that cannot be synthesized into speech. Please check your input text."
+}
+```
+
+Do not retry the same text. Correct the input before sending another request. For streaming TTS, the API can return this status only before the streaming response begins; once streaming has started, the HTTP status cannot change.
 
 ### Parameter Ranges
 | Parameter | Valid Range |
@@ -179,7 +192,7 @@ For direct API calls, send Clone Voice as `multipart/form-data`, not JSON:
 ```python
 with open("sample.wav", "rb") as audio_file:
     response = requests.post(
-        "https://api.typecast.ai/v1/voices/clone",
+        "https://api.typecast.ai/v1/custom-voices/instant-clone",
         headers={"X-API-KEY": api_key},
         data={"name": "My Cloned Voice", "model": "ssfm-v30"},
         files={"file": ("sample.wav", audio_file, "audio/wav")},
@@ -236,8 +249,13 @@ if not api_key:
     raise EnvironmentError("TYPECAST_API_KEY environment variable not set")
 ```
 
-### Issue: emotion_type validation error (ssfm-v30)
-**Cause:** Using ssfm-v21 prompt format with ssfm-v30.
+### Issue: emotion_type validation error (ssfm-v30/ssfm-v31)
+**Cause:** Using ssfm-v21 prompt format with ssfm-v30 or ssfm-v31.
+
+Use preset/smart prompts and select a voice with the same V3 model filter. Check
+the returned emotions instead of copying another model's supported values. For
+SSFM 3.1, use Direct API requests with `model="ssfm-v31"`; the published Python
+SDK 0.5.2 supports v21/v30 only.
 
 **Solution:**
 ```python
@@ -277,7 +295,7 @@ prompt = {
 ### Q: What's the difference between ssfm-v21 and ssfm-v30?
 **A:**
 - **ssfm-v21**: 4 emotion presets (normal, happy, sad, angry)
-- **ssfm-v30**: 7 emotion presets + Smart Mode (context-aware emotion), 37 languages
+- **ssfm-v30**: 7 emotion presets + Smart Mode (context-aware emotion), 35+ languages
 
 ### Q: How do I use Smart Mode?
 **A:** Set `emotion_type: "smart"` and optionally provide `previous_text` and `next_text` for context. The AI will infer the appropriate emotion.

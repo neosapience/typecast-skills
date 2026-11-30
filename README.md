@@ -27,8 +27,8 @@ This marketplace provides Claude Code plugins for seamless integration with [Typ
 | Feature          | Description                                                                |
 | ---------------- | -------------------------------------------------------------------------- |
 | **Emotion AI**   | 7 emotion presets + Smart Mode for context-aware expression                |
-| **500+ Voices**  | Unique character voices across ages, genders, and styles                   |
-| **37 Languages** | Global language support including Korean, English, Japanese                |
+| **600+ Voices**  | Unique character voices across ages, genders, and styles                   |
+| **35+ Languages** | Global language support including Korean, English, Japanese                |
 | **Low Latency**  | Streaming TTS endpoint for real-time playback                              |
 | **Captions**     | Timestamp-aligned SRT/VTT output with shared rule across 11 SDKs + cast CLI |
 | **Loudness**     | `target_lufs` for absolute loudness normalization (e.g. -14 LUFS)          |
@@ -81,11 +81,12 @@ Copy the skill folder to your preferred location:
 - Code samples (Python, JavaScript, cURL)
 - Streaming TTS, timestamp-aligned captions (SRT/VTT), and runtime subscription lookup
 - `target_lufs` loudness normalization
-- Quick Voice Cloning (`POST /v1/voices/clone`, `DELETE /v1/voices/{voice_id}`)
-- `cast` CLI usage for one-shot generation and `cast captions` subcommand
+- Voice discovery (`GET /v3/voices`, `GET /v3/voices/{voice_id}`) with localized names
+- Custom voices (`POST /v1/custom-voices/instant-clone`, `POST /v1/custom-voices/professional-clone`, `GET/DELETE /v1/custom-voices`)
+- `cast` CLI usage for one-shot generation and timestamp output with `--timestamp-out`
 - Error troubleshooting and debugging
 - Plan comparison and pricing
-- ssfm-v30 model with Smart Mode support
+- ssfm-v30 and ssfm-v31 selection with Smart Mode support
 
 </details>
 
@@ -108,14 +109,26 @@ Copy the skill folder to your preferred location:
 
 ---
 
+## Standalone Skills
+
+### create-typecast-shorts
+
+Create a captioned vertical video from rights-cleared local media using Cast timestamp output and ffmpeg. The skill asks for approval before paid synthesis and keeps the result local.
+
+Install with `npx skills add neosapience/typecast-skills --skill create-typecast-shorts`, or copy [SKILL.md](skills/create-typecast-shorts/SKILL.md) using the manual installation paths above. This standalone skill is not a Claude Code marketplace plugin.
+
 ## Features
 
 ### Supported Models
+
+Select a model explicitly and find compatible voices with `GET /v3/voices?model=ssfm-v31`
+for SSFM 3.1. The voice response lists supported models and emotions.
 
 | Model    | Emotions  | Smart Mode | Languages |
 | -------- | --------- | ---------- | --------- |
 | ssfm-v21 | 4 presets | ❌         | 30        |
 | ssfm-v30 | 7 presets | ✅         | 37        |
+| ssfm-v31 | Voice-dependent presets | ✅ | Check the selected voice |
 
 ### Emotion Presets (ssfm-v30)
 
@@ -140,7 +153,7 @@ prompt = {
 Create a custom cloned voice from a WAV or MP3 sample, use the returned `uc_...` voice ID for TTS, then delete it when finished.
 
 ```bash
-curl -X POST "https://api.typecast.ai/v1/voices/clone" \
+curl -X POST "https://api.typecast.ai/v1/custom-voices/instant-clone" \
      -H "X-API-KEY: YOUR_API_KEY" \
      -F "name=My Cloned Voice" \
      -F "model=ssfm-v30" \
